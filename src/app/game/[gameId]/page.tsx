@@ -330,23 +330,19 @@ export default function GamePage() {
       <Card className="w-full max-w-sm sm:max-w-md relative shadow-2xl animate-in fade-in-50 zoom-in-95 duration-500">
         <CardHeader className="text-center pt-8 space-y-4">
           <CardTitle className="text-2xl font-headline">Jogo da Velha</CardTitle>
-          <div className="flex justify-around items-center text-center w-full px-4">
+          <div className="flex justify-around items-start text-center w-full px-4">
             <div className="flex flex-col items-center gap-1 w-2/5">
-                <div className="flex items-center gap-2 font-bold text-lg">
-                    <PlayerIcon player='X' className="w-6 h-6"/>
-                    <span className="truncate max-w-[100px]">{game.names.X}</span>
-                </div>
+                <span className="font-bold text-lg truncate max-w-[100px]">{game.names.X}</span>
+                <PlayerIcon player='X' className="w-8 h-8"/>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
                     <Trophy className="w-5 h-5 text-amber-400"/>
                     <span>{game.scores.X}</span>
                 </div>
             </div>
-            <div className="font-bold text-2xl text-muted-foreground">vs</div>
+            <div className="font-bold text-2xl text-muted-foreground pt-8">vs</div>
             <div className="flex flex-col items-center gap-1 w-2/5">
-                <div className="flex items-center gap-2 font-bold text-lg">
-                    <PlayerIcon player='O' className="w-6 h-6"/>
-                    <span className="truncate max-w-[100px]">{game.names.O}</span>
-                </div>
+                <span className="font-bold text-lg truncate max-w-[100px]">{game.names.O}</span>
+                <PlayerIcon player='O' className="w-8 h-8"/>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
                     <Trophy className="w-5 h-5 text-amber-400"/>
                     <span>{game.scores.O}</span>
