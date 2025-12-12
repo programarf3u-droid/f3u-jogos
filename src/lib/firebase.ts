@@ -2,12 +2,12 @@ import { initializeApp, getApps, FirebaseApp } from "firebase/app";
 import { getFirestore, Firestore } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: "AIzaSyAWvlC48A2QBl6OxmMizmjb5ziXabX6pUw",
+  authDomain: "jogodavelha-277b5.firebaseapp.com",
+  projectId: "jogodavelha-277b5",
+  storageBucket: "jogodavelha-277b5.appspot.com",
+  messagingSenderId: "481153068724",
+  appId: "1:481153068724:web:0eef622fe8f8ca9626b1e1"
 };
 
 // Initialize Firebase
