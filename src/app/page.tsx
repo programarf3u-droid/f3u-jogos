@@ -22,6 +22,7 @@ export default function HomePage() {
   const handleCreateGame = async () => {
     setIsCreating(true);
     const newGameRef = doc(collection(db, 'games'));
+    // Moved starting player logic to be client-side safe
     const startingPlayer: Player = Math.random() < 0.5 ? 'X' : 'O';
     try {
       await setDoc(newGameRef, {
