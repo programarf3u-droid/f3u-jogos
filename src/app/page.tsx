@@ -28,6 +28,8 @@ export default function HomePage() {
         board: Array(9).fill(null),
         currentPlayer: startingPlayer,
         players: { X: null, O: null },
+        names: { X: 'Jogador X', O: 'Jogador O' },
+        scores: { X: 0, O: 0 },
         winner: null,
         isDraw: false,
         createdAt: serverTimestamp(),

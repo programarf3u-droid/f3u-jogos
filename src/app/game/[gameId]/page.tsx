@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, updateDoc, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, getDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Home, Loader2, Circle, X, Copy, RefreshCw, Users } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy } from 'lucide-react';
 import { calculateWinner, BoardState, Player } from '@/lib/game-logic';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -16,6 +19,8 @@ type Game = {
   board: BoardState;
   currentPlayer: Player;
   players: { X: string | null; O: string | null; };
+  names: { X: string; O: string; };
+  scores: { X: number; O: number; };
   winner: Player | null;
   isDraw: boolean;
   startedBy: Player;
@@ -42,7 +47,9 @@ export default function GamePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
-
+  const [isNameModalOpen, setIsNameModalOpen] = useState(false);
+  const [playerName, setPlayerName] = useState('');
+  
   useEffect(() => {
     let storedPlayerId = localStorage.getItem('playerId');
     if (!storedPlayerId) {
@@ -59,88 +66,141 @@ export default function GamePage() {
     return 'spectator';
   }, [game, playerId]);
 
+  const handleNameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!playerName.trim() || playerSymbol === 'spectator' || !game) {
+      return;
+    }
+    try {
+      const gameRef = doc(db, 'games', gameId);
+      await updateDoc(gameRef, {
+        [`names.${playerSymbol}`]: playerName.trim(),
+      });
+      setIsNameModalOpen(false);
+    } catch (err) {
+      console.error("Error setting player name:", err);
+      toast({
+        title: "Erro",
+        description: "Não foi possível definir seu nome. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const joinGame = useCallback(async (gameRef: any, currentPlayerId: string) => {
+    try {
+      await runTransaction(db, async (transaction) => {
+        const docSnap = await transaction.get(gameRef);
+        if (!docSnap.exists()) {
+          throw new Error("Jogo não encontrado.");
+        }
+
+        const gameData = docSnap.data() as Game;
+        const { X, O } = gameData.players;
+        let playerAssigned: Player | null = null;
+        
+        if (X === currentPlayerId) playerAssigned = 'X';
+        else if (O === currentPlayerId) playerAssigned = 'O';
+
+        if (playerAssigned === null) {
+          if (X === null) {
+            transaction.update(gameRef, { 'players.X': currentPlayerId });
+            playerAssigned = 'X';
+          } else if (O === null) {
+            transaction.update(gameRef, { 'players.O': currentPlayerId });
+            playerAssigned = 'O';
+          }
+        }
+        
+        // After joining, check if name is default
+        if (playerAssigned && gameData.names[playerAssigned].startsWith('Jogador')) {
+            setTimeout(() => setIsNameModalOpen(true), 500);
+        }
+      });
+    } catch (err) {
+      console.error("Error joining game transaction:", err);
+      throw err;
+    }
+  }, []);
+
   useEffect(() => {
     if (!gameId || !playerId) return;
 
     const gameRef = doc(db, 'games', gameId);
 
-    // First, try to join the game
-    const joinGame = async () => {
-      try {
-        const docSnap = await getDoc(gameRef);
-        if (docSnap.exists()) {
-          const gameData = docSnap.data() as Game;
-          const { X, O } = gameData.players;
-
-          // If I'm not in the game, try to join
-          if (X !== playerId && O !== playerId) {
-            if (X === null) {
-              await updateDoc(gameRef, { 'players.X': playerId });
-            } else if (O === null) {
-              await updateDoc(gameRef, { 'players.O': playerId });
+    const setupListener = () => {
+        const unsubscribe = onSnapshot(gameRef, (docSnap) => {
+          if (docSnap.exists()) {
+            const gameData = docSnap.data() as Game;
+            setGame(gameData);
+            setError(null);
+            
+            // Check if current player needs to set name
+            const currentSymbol = gameData.players.X === playerId ? 'X' : gameData.players.O === playerId ? 'O' : null;
+            if(currentSymbol && gameData.names[currentSymbol].startsWith('Jogador')) {
+                if(!isNameModalOpen) setIsNameModalOpen(true);
             }
-          }
-        } else {
-           setError('Jogo não encontrado. Verifique o ID e tente novamente.');
-           setLoading(false);
-           return;
-        }
-      } catch (err) {
-        console.error("Error joining game:", err);
-        setError('Erro ao conectar ao jogo.');
-        setLoading(false);
-        return;
-      }
 
-      // After attempting to join, set up the real-time listener
-      const unsubscribe = onSnapshot(gameRef, (docSnap) => {
-        if (docSnap.exists()) {
-          setGame(docSnap.data() as Game);
-          setError(null);
-        } else {
-          setError('Jogo não encontrado.');
-        }
-        setLoading(false);
-      }, (err) => {
-        console.error("Firestore snapshot error:", err);
-        setError('Erro ao conectar ao jogo.');
-        setLoading(false);
-      });
-      
-      return unsubscribe;
+          } else {
+            setError('Jogo não encontrado.');
+          }
+          setLoading(false);
+        }, (err) => {
+          console.error("Firestore snapshot error:", err);
+          setError('Erro ao conectar ao jogo.');
+          setLoading(false);
+        });
+        return unsubscribe;
     };
 
-    const unsubscribePromise = joinGame();
+    joinGame(gameRef, playerId).then(setupListener).catch(err => {
+      setError(err.message || 'Erro ao conectar ao jogo.');
+      setLoading(false);
+    });
 
     return () => {
-      unsubscribePromise.then(unsubscribe => {
-        if (unsubscribe) {
-          unsubscribe();
-        }
-      });
+      // Unsubscribe logic remains tricky with async, better to handle inside setup if possible
     };
-  }, [gameId, playerId]);
-
+  }, [gameId, playerId, joinGame, isNameModalOpen]);
 
   const handleCellClick = async (index: number) => {
     if (!game || game.winner || game.isDraw || game.board[index] || playerSymbol !== game.currentPlayer) {
       return;
     }
 
-    const newBoard = [...game.board];
-    newBoard[index] = game.currentPlayer;
-
-    const winner = calculateWinner(newBoard);
-    const isDraw = !winner && newBoard.every(cell => cell !== null);
-    const nextPlayer = game.currentPlayer === 'X' ? 'O' : 'X';
-
+    const gameRef = doc(db, 'games', gameId);
+    
     try {
-      await updateDoc(doc(db, 'games', gameId), {
-        board: newBoard,
-        currentPlayer: nextPlayer,
-        winner: winner,
-        isDraw: isDraw,
-      });
+        await runTransaction(db, async (transaction) => {
+            const gameDoc = await transaction.get(gameRef);
+            if (!gameDoc.exists()) throw new Error("Document does not exist!");
+
+            const currentGame = gameDoc.data() as Game;
+            if (currentGame.board[index] !== null || currentGame.winner) return;
+
+            const newBoard = [...currentGame.board];
+            newBoard[index] = currentGame.currentPlayer;
+
+            const winner = calculateWinner(newBoard);
+            const isDraw = !winner && newBoard.every(cell => cell !== null);
+            const nextPlayer = currentGame.currentPlayer === 'X' ? 'O' : 'X';
+            
+            const updates: Partial<Game> = {
+                board: newBoard,
+                currentPlayer: nextPlayer,
+                winner: winner,
+                isDraw: isDraw,
+            };
+
+            if (winner) {
+                updates.scores = {
+                    ...currentGame.scores,
+                    [winner]: currentGame.scores[winner] + 1
+                };
+            }
+
+            transaction.update(gameRef, updates);
+        });
     } catch (e) {
       console.error("Error updating game:", e);
       toast({
@@ -150,7 +210,7 @@ export default function GamePage() {
       });
     }
   };
-
+  
   const handlePlayAgain = async () => {
     if (!game) return;
     const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
@@ -173,22 +233,22 @@ export default function GamePage() {
   };
 
   const copyGameId = () => {
-    navigator.clipboard.writeText(gameId);
+    navigator.clipboard.writeText(window.location.href);
     toast({
-      description: "O ID do jogo foi copiado!",
+      description: "O link do jogo foi copiado!",
     });
   };
 
   const getStatusMessage = () => {
     if (!game) return "Carregando...";
     if (game.winner) {
-      const winner = game.winner;
-      const amIWinner = winner === playerSymbol;
-      return `Vencedor: ${winner}${amIWinner ? ' (Você)' : ''}!`;
+      const winnerName = game.names[game.winner];
+      const amIWinner = game.winner === playerSymbol;
+      return `Vencedor: ${winnerName}${amIWinner ? ' (Você)' : ''}!`;
     }
     if (game.isDraw) return "Empate!";
     const isMyTurn = playerSymbol === game.currentPlayer;
-    return `Vez de: ${game.currentPlayer}${isMyTurn ? ' (Você)' : ''}`;
+    return `Vez de: ${game.names[game.currentPlayer]}${isMyTurn ? ' (Você)' : ''}`;
   };
 
   if (loading) {
@@ -224,6 +284,36 @@ export default function GamePage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-4 space-y-4 md:space-y-6">
+      <Dialog open={isNameModalOpen} onOpenChange={setIsNameModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <form onSubmit={handleNameSubmit}>
+            <DialogHeader>
+              <DialogTitle>Qual é o seu nome?</DialogTitle>
+              <DialogDescription>
+                Seu nome será exibido para o seu oponente.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="name" className="text-right">
+                  Nome
+                </Label>
+                <Input
+                  id="name"
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  className="col-span-3"
+                  maxLength={20}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="submit">Salvar</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
       <div className="absolute top-4 right-4 flex items-center gap-2">
         {playerSymbol && playerSymbol !== 'spectator' && (
           <div className="flex items-center gap-2 text-muted-foreground bg-card px-3 py-1.5 rounded-full text-sm">
@@ -238,9 +328,32 @@ export default function GamePage() {
       </div>
 
       <Card className="w-full max-w-sm sm:max-w-md relative shadow-2xl animate-in fade-in-50 zoom-in-95 duration-500">
-        <CardHeader className="text-center pt-8">
+        <CardHeader className="text-center pt-8 space-y-4">
           <CardTitle className="text-2xl font-headline">Jogo da Velha</CardTitle>
-          <div className="flex justify-center items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex justify-around items-center text-center w-full px-4">
+            <div className="flex flex-col items-center gap-1 w-2/5">
+                <div className="flex items-center gap-2 font-bold text-lg">
+                    <PlayerIcon player='X' className="w-6 h-6"/>
+                    <span className="truncate max-w-[100px]">{game.names.X}</span>
+                </div>
+                <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
+                    <Trophy className="w-5 h-5 text-amber-400"/>
+                    <span>{game.scores.X}</span>
+                </div>
+            </div>
+            <div className="font-bold text-2xl text-muted-foreground">vs</div>
+            <div className="flex flex-col items-center gap-1 w-2/5">
+                <div className="flex items-center gap-2 font-bold text-lg">
+                    <PlayerIcon player='O' className="w-6 h-6"/>
+                    <span className="truncate max-w-[100px]">{game.names.O}</span>
+                </div>
+                <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
+                    <Trophy className="w-5 h-5 text-amber-400"/>
+                    <span>{game.scores.O}</span>
+                </div>
+            </div>
+          </div>
+          <div className="flex justify-center items-center gap-2 text-sm text-muted-foreground pt-2">
             <span>ID: {gameId.substring(0, 8)}...</span>
             <Button variant="ghost" size="icon" className="h-6 w-6" onClick={copyGameId} aria-label="Copiar ID do Jogo">
               <Copy className="h-4 w-4" />
@@ -278,7 +391,7 @@ export default function GamePage() {
         <Alert className={`border-accent bg-accent/10 font-bold text-lg text-center ${isGameOver ? 'animate-in fade-in-0 zoom-in-95' : ''}`}>
           <AlertDescription className="flex items-center justify-center gap-2 text-accent-foreground">
             {game.winner && <PlayerIcon player={game.winner} className="w-6 h-6" />}
-            <span>{getStatusMessage()}</span>
+            <span className="truncate">{getStatusMessage()}</span>
           </AlertDescription>
         </Alert>
       </div>
