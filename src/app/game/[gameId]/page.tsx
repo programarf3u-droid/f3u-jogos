@@ -18,6 +18,7 @@ type Game = {
   players: { X: string | null; O: string | null; };
   winner: Player | null;
   isDraw: boolean;
+  startedBy: Player;
 };
 
 const PlayerIcon = ({ player, className }: { player: Player, className?: string }) => {
@@ -121,12 +122,15 @@ export default function GamePage() {
   };
 
   const handlePlayAgain = async () => {
+    if (!game) return;
+    const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
     try {
       await updateDoc(doc(db, 'games', gameId), {
         board: Array(9).fill(null),
-        currentPlayer: 'X',
+        currentPlayer: nextStarter,
         winner: null,
         isDraw: false,
+        startedBy: nextStarter,
       });
     } catch(e) {
       console.error("Error resetting game:", e);

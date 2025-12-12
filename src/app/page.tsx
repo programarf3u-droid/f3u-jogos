@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Loader2, Swords } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
+import type { Player } from '@/lib/game-logic';
 
 export default function HomePage() {
   const [gameIdInput, setGameIdInput] = useState('');
@@ -21,14 +22,16 @@ export default function HomePage() {
   const handleCreateGame = async () => {
     setIsCreating(true);
     const newGameRef = doc(collection(db, 'games'));
+    const startingPlayer: Player = Math.random() < 0.5 ? 'X' : 'O';
     try {
       await setDoc(newGameRef, {
         board: Array(9).fill(null),
-        currentPlayer: 'X',
+        currentPlayer: startingPlayer,
         players: { X: null, O: null },
         winner: null,
         isDraw: false,
         createdAt: serverTimestamp(),
+        startedBy: startingPlayer,
       });
       router.push(`/game/${newGameRef.id}`);
     } catch (error) {
