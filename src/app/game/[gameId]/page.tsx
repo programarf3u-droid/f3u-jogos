@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -63,34 +63,64 @@ export default function GamePage() {
     if (!gameId || !playerId) return;
 
     const gameRef = doc(db, 'games', gameId);
-    const unsubscribe = onSnapshot(gameRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const gameData = docSnap.data() as Game;
-        setError(null);
 
-        const { X, O } = gameData.players;
-        if (X !== playerId && O !== playerId) {
-          if (X === null) {
-            await updateDoc(gameRef, { 'players.X': playerId });
-          } else if (O === null) {
-            await updateDoc(gameRef, { 'players.O': playerId });
+    // First, try to join the game
+    const joinGame = async () => {
+      try {
+        const docSnap = await getDoc(gameRef);
+        if (docSnap.exists()) {
+          const gameData = docSnap.data() as Game;
+          const { X, O } = gameData.players;
+
+          // If I'm not in the game, try to join
+          if (X !== playerId && O !== playerId) {
+            if (X === null) {
+              await updateDoc(gameRef, { 'players.X': playerId });
+            } else if (O === null) {
+              await updateDoc(gameRef, { 'players.O': playerId });
+            }
           }
+        } else {
+           setError('Jogo não encontrado. Verifique o ID e tente novamente.');
+           setLoading(false);
+           return;
         }
-        
-        setGame(gameData);
+      } catch (err) {
+        console.error("Error joining game:", err);
+        setError('Erro ao conectar ao jogo.');
         setLoading(false);
-      } else {
-        setError('Jogo não encontrado. Verifique o ID e tente novamente.');
-        setLoading(false);
+        return;
       }
-    }, (err) => {
-      console.error("Firestore snapshot error:", err);
-      setError('Erro ao conectar ao jogo.');
-      setLoading(false);
-    });
 
-    return () => unsubscribe();
+      // After attempting to join, set up the real-time listener
+      const unsubscribe = onSnapshot(gameRef, (docSnap) => {
+        if (docSnap.exists()) {
+          setGame(docSnap.data() as Game);
+          setError(null);
+        } else {
+          setError('Jogo não encontrado.');
+        }
+        setLoading(false);
+      }, (err) => {
+        console.error("Firestore snapshot error:", err);
+        setError('Erro ao conectar ao jogo.');
+        setLoading(false);
+      });
+      
+      return unsubscribe;
+    };
+
+    const unsubscribePromise = joinGame();
+
+    return () => {
+      unsubscribePromise.then(unsubscribe => {
+        if (unsubscribe) {
+          unsubscribe();
+        }
+      });
+    };
   }, [gameId, playerId]);
+
 
   const handleCellClick = async (index: number) => {
     if (!game || game.winner || game.isDraw || game.board[index] || playerSymbol !== game.currentPlayer) {
