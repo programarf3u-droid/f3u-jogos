@@ -333,7 +333,7 @@ export default function GamePage() {
           <div className="flex justify-around items-start text-center w-full px-4">
             <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.X}</span>
-                <div className="w-16 h-16 p-2">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
                   <PlayerIcon player='X'/>
                 </div>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
@@ -344,7 +344,7 @@ export default function GamePage() {
             <div className="font-bold text-2xl text-muted-foreground pt-12">vs</div>
             <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.O}</span>
-                <div className="w-16 h-16 p-2">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
                   <PlayerIcon player='O'/>
                 </div>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
@@ -406,5 +406,3 @@ export default function GamePage() {
     </main>
   );
 }
-
-    
