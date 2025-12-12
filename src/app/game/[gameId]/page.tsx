@@ -233,9 +233,9 @@ export default function GamePage() {
   };
 
   const copyGameId = () => {
-    navigator.clipboard.writeText(window.location.href);
+    navigator.clipboard.writeText(gameId);
     toast({
-      description: "O link do jogo foi copiado!",
+      description: "O ID do jogo foi copiado!",
     });
   };
 
