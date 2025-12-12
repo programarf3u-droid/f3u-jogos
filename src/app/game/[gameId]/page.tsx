@@ -331,18 +331,22 @@ export default function GamePage() {
         <CardHeader className="text-center pt-8 space-y-4">
           <CardTitle className="text-2xl font-headline">Jogo da Velha</CardTitle>
           <div className="flex justify-around items-start text-center w-full px-4">
-            <div className="flex flex-col items-center gap-1 w-2/5">
+            <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.X}</span>
-                <PlayerIcon player='X' className="w-8 h-8"/>
+                <div className="w-16 h-16 p-2">
+                  <PlayerIcon player='X'/>
+                </div>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
                     <Trophy className="w-5 h-5 text-amber-400"/>
                     <span>{game.scores.X}</span>
                 </div>
             </div>
-            <div className="font-bold text-2xl text-muted-foreground pt-8">vs</div>
-            <div className="flex flex-col items-center gap-1 w-2/5">
+            <div className="font-bold text-2xl text-muted-foreground pt-12">vs</div>
+            <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.O}</span>
-                <PlayerIcon player='O' className="w-8 h-8"/>
+                <div className="w-16 h-16 p-2">
+                  <PlayerIcon player='O'/>
+                </div>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
                     <Trophy className="w-5 h-5 text-amber-400"/>
                     <span>{game.scores.O}</span>
@@ -402,3 +406,5 @@ export default function GamePage() {
     </main>
   );
 }
+
+    
