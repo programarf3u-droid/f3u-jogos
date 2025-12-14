@@ -66,6 +66,68 @@ export default function GamePage() {
     return 'spectator';
   }, [game, playerId]);
 
+  useEffect(() => {
+    if (!gameId || !playerId) return;
+
+    const gameRef = doc(db, 'games', gameId);
+
+    // Function to join the game
+    const joinGame = async () => {
+      try {
+        await runTransaction(db, async (transaction) => {
+          const docSnap = await transaction.get(gameRef);
+          if (!docSnap.exists()) {
+            throw new Error("Jogo não encontrado.");
+          }
+
+          const gameData = docSnap.data() as Game;
+          const { X, O } = gameData.players;
+          let playerAssigned = false;
+          
+          if (X === playerId || O === playerId) {
+            playerAssigned = true;
+          }
+
+          if (!playerAssigned) {
+            if (X === null) {
+              transaction.update(gameRef, { 'players.X': playerId });
+            } else if (O === null) {
+              transaction.update(gameRef, { 'players.O': playerId });
+            }
+          }
+        });
+      } catch (err) {
+        console.error("Error joining game:", err);
+        setError((err as Error).message || 'Erro ao entrar no jogo.');
+      }
+    };
+    
+    joinGame();
+
+    // Setup the real-time listener
+    const unsubscribe = onSnapshot(gameRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const gameData = docSnap.data() as Game;
+        setGame(gameData);
+        setError(null);
+        
+        const currentSymbol = gameData.players.X === playerId ? 'X' : gameData.players.O === playerId ? 'O' : null;
+        if(currentSymbol && gameData.names[currentSymbol].startsWith('Jogador')) {
+            if(!isNameModalOpen) setIsNameModalOpen(true);
+        }
+      } else {
+        setError('Jogo não encontrado.');
+      }
+      setLoading(false);
+    }, (err) => {
+      console.error("Firestore snapshot error:", err);
+      setError('Erro ao conectar ao jogo.');
+      setLoading(false);
+    });
+    
+    return () => unsubscribe();
+  }, [gameId, playerId, isNameModalOpen]);
+
   const handleNameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!playerName.trim() || playerSymbol === 'spectator' || !game) {
@@ -86,82 +148,6 @@ export default function GamePage() {
       });
     }
   };
-
-  const joinGame = useCallback(async (gameRef: any, currentPlayerId: string) => {
-    try {
-      await runTransaction(db, async (transaction) => {
-        const docSnap = await transaction.get(gameRef);
-        if (!docSnap.exists()) {
-          throw new Error("Jogo não encontrado.");
-        }
-
-        const gameData = docSnap.data() as Game;
-        const { X, O } = gameData.players;
-        let playerAssigned: Player | null = null;
-        
-        if (X === currentPlayerId) playerAssigned = 'X';
-        else if (O === currentPlayerId) playerAssigned = 'O';
-
-        if (playerAssigned === null) {
-          if (X === null) {
-            transaction.update(gameRef, { 'players.X': currentPlayerId });
-            playerAssigned = 'X';
-          } else if (O === null) {
-            transaction.update(gameRef, { 'players.O': currentPlayerId });
-            playerAssigned = 'O';
-          }
-        }
-        
-        // After joining, check if name is default
-        if (playerAssigned && gameData.names[playerAssigned].startsWith('Jogador')) {
-            setTimeout(() => setIsNameModalOpen(true), 500);
-        }
-      });
-    } catch (err) {
-      console.error("Error joining game transaction:", err);
-      throw err;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!gameId || !playerId) return;
-
-    const gameRef = doc(db, 'games', gameId);
-
-    const setupListener = () => {
-        const unsubscribe = onSnapshot(gameRef, (docSnap) => {
-          if (docSnap.exists()) {
-            const gameData = docSnap.data() as Game;
-            setGame(gameData);
-            setError(null);
-            
-            // Check if current player needs to set name
-            const currentSymbol = gameData.players.X === playerId ? 'X' : gameData.players.O === playerId ? 'O' : null;
-            if(currentSymbol && gameData.names[currentSymbol].startsWith('Jogador')) {
-                if(!isNameModalOpen) setIsNameModalOpen(true);
-            }
-
-          } else {
-            setError('Jogo não encontrado.');
-          }
-          setLoading(false);
-        }, (err) => {
-          console.error("Firestore snapshot error:", err);
-          setError('Erro ao conectar ao jogo.');
-          setLoading(false);
-        });
-        return unsubscribe;
-    };
-
-    joinGame(gameRef, playerId).then(setupListener).catch(err => {
-      setError(err.message || 'Erro ao conectar ao jogo.');
-      setLoading(false);
-    });
-
-    return () => {
-      // Unsubscribe logic remains tricky with async, better to handle inside setup if possible
-    };
-  }, [gameId, playerId, joinGame, isNameModalOpen]);
 
   const handleCellClick = async (index: number) => {
     if (!game || game.winner || game.isDraw || game.board[index] || playerSymbol !== game.currentPlayer) {
@@ -361,13 +347,12 @@ export default function GamePage() {
           </div>
         </CardHeader>
         <CardContent>
-          {waitingForOpponent && !isGameOver && (
+          {waitingForOpponent && !isGameOver ? (
              <div className="aspect-square flex flex-col items-center justify-center bg-secondary rounded-lg p-4">
                 <Users className="h-10 w-10 text-muted-foreground animate-pulse"/>
                 <p className="mt-4 text-center text-muted-foreground font-semibold">Aguardando oponente...</p>
              </div>
-          )}
-          {!waitingForOpponent || isGameOver ? (
+          ) : (
             <div className="grid grid-cols-3 gap-2 aspect-square">
               {game.board.map((cell, index) => (
                 <button
@@ -383,7 +368,7 @@ export default function GamePage() {
                 </button>
               ))}
             </div>
-          ): null}
+          )}
         </CardContent>
       </Card>
       
