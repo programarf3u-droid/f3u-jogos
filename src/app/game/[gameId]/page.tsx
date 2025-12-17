@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw } from 'lucide-react';
+import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw, ShieldCheck } from 'lucide-react';
 import { calculateWinner, BoardState, Player } from '@/lib/game-logic';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -25,6 +25,7 @@ type Game = {
   isDraw: boolean;
   startedBy: Player;
   scoreResetRequest?: Player | null;
+  matchCount: number;
 };
 
 const PlayerIcon = ({ player, className }: { player: Player, className?: string }) => {
@@ -273,6 +274,7 @@ export default function GamePage() {
           isDraw: false,
           startedBy: nextStarter,
           scoreResetRequest: null,
+          matchCount: game.matchCount + 1,
         });
         toast({ description: "Placar zerado! Uma nova partida vai começar." });
       } catch (e) {
@@ -454,11 +456,17 @@ export default function GamePage() {
                 </div>
             </div>
           </div>
-          <div className="flex justify-center items-center gap-2 text-sm text-muted-foreground pt-2">
-            <span>ID: {gameId.substring(0, 8)}...</span>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={copyGameId} aria-label="Copiar ID do Jogo">
-              <Copy className="h-4 w-4" />
-            </Button>
+          <div className="flex justify-center items-center gap-4 text-sm text-muted-foreground pt-2">
+              <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Partida: {game.matchCount}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                  <span>ID: {gameId.substring(0, 4)}...</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={copyGameId} aria-label="Copiar ID do Jogo">
+                    <Copy className="h-4 w-4" />
+                  </Button>
+              </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -502,5 +510,3 @@ export default function GamePage() {
     </main>
   );
 }
-
-    
