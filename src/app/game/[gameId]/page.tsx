@@ -312,8 +312,7 @@ export default function GamePage() {
     const request = game.scoreResetRequest;
     const opponentSymbol = playerSymbol === 'X' ? 'O' : 'X';
     const opponentName = game.names[opponentSymbol];
-    const isGameOver = game.winner || game.isDraw;
-
+    
     // Se eu pedi para zerar
     if (request === playerSymbol) {
       return (
@@ -339,12 +338,6 @@ export default function GamePage() {
     
     return (
         <div className="w-full flex justify-center items-center gap-4 mt-4">
-            {isGameOver && (
-                <Button onClick={handlePlayAgain} variant="secondary">
-                    <RotateCcw className="mr-2 h-4 w-4" />
-                    Jogar Novamente
-                </Button>
-            )}
             <Button variant="outline" onClick={handleRequestScoreReset}>
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Zerar Placar
@@ -470,13 +463,32 @@ export default function GamePage() {
           </div>
         </CardHeader>
         <CardContent>
-          {waitingForOpponent && !isGameOver && (
-             <div className="aspect-square flex flex-col items-center justify-center bg-secondary rounded-lg p-4">
-                <Users className="h-10 w-10 text-muted-foreground animate-pulse"/>
-                <p className="mt-4 text-center text-muted-foreground font-semibold">Aguardando oponente...</p>
-             </div>
-          )}
-          {!waitingForOpponent || isGameOver ? (
+           <div className="relative">
+             {waitingForOpponent && !isGameOver && (
+               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-secondary/80 rounded-lg p-4 backdrop-blur-sm">
+                  <Users className="h-10 w-10 text-muted-foreground animate-pulse"/>
+                  <p className="mt-4 text-center text-muted-foreground font-semibold">Aguardando oponente...</p>
+               </div>
+            )}
+             {isGameOver && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/90 rounded-lg p-4 backdrop-blur-sm animate-in fade-in-0">
+                  <div className="text-center space-y-4">
+                      {game.winner && (
+                          <div className="w-24 h-24 mx-auto animate-in zoom-in-125 duration-500">
+                             <PlayerIcon player={game.winner} />
+                          </div>
+                      )}
+                      <h3 className="text-2xl font-bold">{game.isDraw ? "Empate!" : `Vitória de ${game.names[game.winner!]}`}</h3>
+                      <div className="flex flex-col gap-2">
+                         <Button onClick={handlePlayAgain} variant="secondary" size="lg">
+                            <RotateCcw className="mr-2 h-4 w-4" />
+                            Jogar Novamente
+                        </Button>
+                        {renderResetScoreSection()}
+                      </div>
+                  </div>
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2 aspect-square">
               {game.board.map((cell, index) => (
                 <button
@@ -492,20 +504,18 @@ export default function GamePage() {
                 </button>
               ))}
             </div>
-          ): null}
+           </div>
         </CardContent>
       </Card>
       
       <div className="w-full max-w-sm sm:max-w-md">
-        <Alert className={`border-accent bg-accent/10 font-bold text-lg text-center ${isGameOver ? 'animate-in fade-in-0 zoom-in-95' : ''}`}>
+        <Alert className={`border-accent bg-accent/10 font-bold text-lg text-center ${isGameOver ? 'invisible' : ''}`}>
           <AlertDescription className="flex items-center justify-center gap-2 text-accent-foreground">
-            {game.winner && <PlayerIcon player={game.winner} className="w-6 h-6" />}
+            {!game.winner && <Loader2 className="w-5 h-5 animate-spin" />}
             <span className="truncate">{getStatusMessage()}</span>
           </AlertDescription>
         </Alert>
       </div>
-
-     {renderResetScoreSection()}
 
     </main>
   );
