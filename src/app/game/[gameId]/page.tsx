@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy } from 'lucide-react';
+import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw } from 'lucide-react';
 import { calculateWinner, BoardState, Player } from '@/lib/game-logic';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -128,51 +128,44 @@ export default function GamePage() {
 
     const gameRef = doc(db, 'games', gameId);
 
-    const setupListener = () => {
-        const unsubscribe = onSnapshot(gameRef, (docSnap) => {
-          if (docSnap.exists()) {
-            const gameData = docSnap.data() as Game;
-            setGame(gameData);
-            setError(null);
-            
-            const currentSymbol = gameData.players.X === playerId ? 'X' : gameData.players.O === playerId ? 'O' : null;
-            if(currentSymbol && gameData.names[currentSymbol].startsWith('Jogador')) {
-                if(!isNameModalOpen) setIsNameModalOpen(true);
-            }
+    const unsubscribe = onSnapshot(gameRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const gameData = docSnap.data() as Game;
+        setGame(gameData);
+        
+        const currentSymbol = gameData.players.X === playerId ? 'X' : gameData.players.O === playerId ? 'O' : null;
+        if(currentSymbol && gameData.names[currentSymbol].startsWith('Jogador')) {
+            if(!isNameModalOpen) setIsNameModalOpen(true);
+        }
 
-          } else {
-            setError('Jogo não encontrado.');
-          }
-          setLoading(false);
-        }, (err) => {
-          console.error("Firestore snapshot error:", err);
-          setError('Erro ao conectar ao jogo.');
-          setLoading(false);
-        });
-        return unsubscribe;
-    };
+        if (gameData.scoreResetRequest && gameData.scoreResetRequest !== playerSymbol) {
+             toast({
+                title: 'Pedido de Reset!',
+                description: `${gameData.names[gameData.scoreResetRequest]} quer zerar o placar.`,
+            });
+        }
+        setError(null);
+      } else {
+        setError('Jogo não encontrado.');
+      }
+      setLoading(false);
+    }, (err) => {
+      console.error("Firestore snapshot error:", err);
+      setError('Erro ao conectar ao jogo.');
+      setLoading(false);
+    });
 
-    joinGame(gameRef, playerId).then(setupListener).catch(err => {
+    joinGame(gameRef, playerId).catch(err => {
       setError(err.message || 'Erro ao conectar ao jogo.');
       setLoading(false);
     });
 
-    // This is just to return a function, ESLint expects it for hooks.
-    return () => {};
-  }, [gameId, playerId, joinGame, isNameModalOpen]);
+    return () => unsubscribe();
+  }, [gameId, playerId, joinGame, isNameModalOpen, playerSymbol, toast]);
 
   const handleCellClick = async (index: number) => {
     if (!game || game.winner || game.isDraw || game.board[index] || playerSymbol !== game.currentPlayer) {
       return;
-    }
-
-    // Ação principal: o jogo só reinicia quando o placar é zerado
-    if (game.winner || game.isDraw) {
-        toast({
-            title: "A rodada acabou!",
-            description: "Para jogar novamente, peça para zerar o placar.",
-        });
-        return;
     }
 
     const gameRef = doc(db, 'games', gameId);
@@ -218,6 +211,27 @@ export default function GamePage() {
     }
   };
   
+  const handlePlayAgain = async () => {
+    if (!game || playerSymbol === 'spectator') return;
+
+    const gameRef = doc(db, 'games', gameId);
+    const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
+    try {
+      await updateDoc(gameRef, {
+        board: Array(9).fill(null),
+        currentPlayer: nextStarter,
+        winner: null,
+        isDraw: false,
+        startedBy: nextStarter,
+        scoreResetRequest: null, // Limpa pedidos de reset ao iniciar nova rodada
+      });
+    } catch (e) {
+      console.error("Error starting a new round:", e);
+      toast({ title: "Erro", description: "Não foi possível iniciar uma nova rodada.", variant: "destructive" });
+    }
+  };
+
+
   const handleRequestScoreReset = async () => {
     if (!game || playerSymbol === 'spectator') return;
 
@@ -245,7 +259,7 @@ export default function GamePage() {
   };
 
   const handleRespondToResetRequest = async (accept: boolean) => {
-    if (!game) return;
+    if (!game || !game.scoreResetRequest) return;
 
     const gameRef = doc(db, 'games', gameId);
     if (accept) {
@@ -296,6 +310,7 @@ export default function GamePage() {
     const request = game.scoreResetRequest;
     const opponentSymbol = playerSymbol === 'X' ? 'O' : 'X';
     const opponentName = game.names[opponentSymbol];
+    const isGameOver = game.winner || game.isDraw;
 
     // Se eu pedi para zerar
     if (request === playerSymbol) {
@@ -320,9 +335,14 @@ export default function GamePage() {
       );
     }
     
-    // Botão padrão para pedir para zerar
     return (
-        <div className="w-full flex justify-center mt-4">
+        <div className="w-full flex justify-center items-center gap-4 mt-4">
+            {isGameOver && (
+                <Button onClick={handlePlayAgain} variant="secondary">
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    Jogar Novamente
+                </Button>
+            )}
             <Button variant="outline" onClick={handleRequestScoreReset}>
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Zerar Placar
@@ -414,7 +434,7 @@ export default function GamePage() {
           <div className="flex justify-around items-center text-center w-full px-4">
              <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.X}</span>
-                <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
+                 <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
                   <PlayerIcon player='X'/>
                 </div>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
@@ -425,7 +445,7 @@ export default function GamePage() {
             <div className="font-bold text-2xl text-muted-foreground pt-12">vs</div>
             <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.O}</span>
-                <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
+                 <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
                   <PlayerIcon player='O'/>
                 </div>
                 <div className="flex items-center gap-2 text-xl font-bold text-muted-foreground">
@@ -454,7 +474,7 @@ export default function GamePage() {
                 <button
                   key={index}
                   onClick={() => handleCellClick(index)}
-                  disabled={isGameOver || cell !== null || playerSymbol !== game.currentPlayer || waitingForOpponent}
+                  disabled={cell !== null || playerSymbol !== game.currentPlayer || waitingForOpponent || !!game.winner || game.isDraw}
                   className="flex items-center justify-center rounded-lg bg-secondary aspect-square p-2 sm:p-4
                             hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2
                             disabled:cursor-not-allowed disabled:opacity-70 transition-all duration-200"
@@ -482,3 +502,5 @@ export default function GamePage() {
     </main>
   );
 }
+
+    
