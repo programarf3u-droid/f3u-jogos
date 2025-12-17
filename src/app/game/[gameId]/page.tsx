@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, updateDoc, getDoc, runTransaction } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +24,7 @@ type Game = {
   winner: Player | null;
   isDraw: boolean;
   startedBy: Player;
+  scoreResetRequest?: Player | null;
 };
 
 const PlayerIcon = ({ player, className }: { player: Player, className?: string }) => {
@@ -112,7 +113,6 @@ export default function GamePage() {
           }
         }
         
-        // After joining, check if name is default
         if (playerAssigned && gameData.names[playerAssigned].startsWith('Jogador')) {
             setTimeout(() => setIsNameModalOpen(true), 500);
         }
@@ -135,7 +135,6 @@ export default function GamePage() {
             setGame(gameData);
             setError(null);
             
-            // Check if current player needs to set name
             const currentSymbol = gameData.players.X === playerId ? 'X' : gameData.players.O === playerId ? 'O' : null;
             if(currentSymbol && gameData.names[currentSymbol].startsWith('Jogador')) {
                 if(!isNameModalOpen) setIsNameModalOpen(true);
@@ -158,14 +157,22 @@ export default function GamePage() {
       setLoading(false);
     });
 
-    return () => {
-      // Unsubscribe logic remains tricky with async, better to handle inside setup if possible
-    };
+    // This is just to return a function, ESLint expects it for hooks.
+    return () => {};
   }, [gameId, playerId, joinGame, isNameModalOpen]);
 
   const handleCellClick = async (index: number) => {
     if (!game || game.winner || game.isDraw || game.board[index] || playerSymbol !== game.currentPlayer) {
       return;
+    }
+
+    // Ação principal: o jogo só reinicia quando o placar é zerado
+    if (game.winner || game.isDraw) {
+        toast({
+            title: "A rodada acabou!",
+            description: "Para jogar novamente, peça para zerar o placar.",
+        });
+        return;
     }
 
     const gameRef = doc(db, 'games', gameId);
@@ -211,26 +218,58 @@ export default function GamePage() {
     }
   };
   
-  const handlePlayAgain = async () => {
-    if (!game) return;
-    const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
+  const handleRequestScoreReset = async () => {
+    if (!game || playerSymbol === 'spectator') return;
+
     try {
       await updateDoc(doc(db, 'games', gameId), {
-        board: Array(9).fill(null),
-        currentPlayer: nextStarter,
-        winner: null,
-        isDraw: false,
-        startedBy: nextStarter,
+        scoreResetRequest: playerSymbol,
       });
-    } catch(e) {
-      console.error("Error resetting game:", e);
-      toast({
-        title: "Erro",
-        description: "Não foi possível reiniciar o jogo.",
-        variant: "destructive",
-      });
+      toast({ description: "Pedido para zerar o placar enviado." });
+    } catch (e) {
+      console.error("Error requesting score reset:", e);
+      toast({ title: "Erro", description: "Não foi possível enviar o pedido.", variant: "destructive" });
     }
   };
+
+  const handleCancelScoreReset = async () => {
+    try {
+      await updateDoc(doc(db, 'games', gameId), {
+        scoreResetRequest: null,
+      });
+      toast({ description: "Pedido cancelado." });
+    } catch (e) {
+      console.error("Error cancelling score reset:", e);
+      toast({ title: "Erro", description: "Não foi possível cancelar o pedido.", variant: "destructive" });
+    }
+  };
+
+  const handleRespondToResetRequest = async (accept: boolean) => {
+    if (!game) return;
+
+    const gameRef = doc(db, 'games', gameId);
+    if (accept) {
+      const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
+      try {
+        await updateDoc(gameRef, {
+          scores: { X: 0, O: 0 },
+          board: Array(9).fill(null),
+          currentPlayer: nextStarter,
+          winner: null,
+          isDraw: false,
+          startedBy: nextStarter,
+          scoreResetRequest: null,
+        });
+        toast({ description: "Placar zerado! Uma nova partida vai começar." });
+      } catch (e) {
+        console.error("Error resetting score:", e);
+        toast({ title: "Erro", description: "Não foi possível zerar o placar.", variant: "destructive" });
+      }
+    } else {
+      await handleCancelScoreReset(); // Same as cancelling
+    }
+  };
+
 
   const copyGameId = () => {
     navigator.clipboard.writeText(gameId);
@@ -250,6 +289,48 @@ export default function GamePage() {
     const isMyTurn = playerSymbol === game.currentPlayer;
     return `Vez de: ${game.names[game.currentPlayer]}${isMyTurn ? ' (Você)' : ''}`;
   };
+  
+  const renderResetScoreSection = () => {
+    if (!game || playerSymbol === 'spectator') return null;
+
+    const request = game.scoreResetRequest;
+    const opponentSymbol = playerSymbol === 'X' ? 'O' : 'X';
+    const opponentName = game.names[opponentSymbol];
+
+    // Se eu pedi para zerar
+    if (request === playerSymbol) {
+      return (
+        <div className="flex items-center justify-center gap-4 mt-4 animate-in fade-in-0">
+          <p className="text-muted-foreground">Aguardando {opponentName}...</p>
+          <Button variant="outline" size="sm" onClick={handleCancelScoreReset}>Cancelar</Button>
+        </div>
+      );
+    }
+
+    // Se o oponente pediu para zerar
+    if (request && request !== playerSymbol) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-2 mt-4 p-4 bg-secondary rounded-lg animate-in fade-in-0">
+          <p className="font-semibold text-center">{game.names[request]} quer zerar o placar!</p>
+          <div className="flex gap-4">
+            <Button size="sm" onClick={() => handleRespondToResetRequest(true)}>Aceitar</Button>
+            <Button variant="destructive" size="sm" onClick={() => handleRespondToResetRequest(false)}>Recusar</Button>
+          </div>
+        </div>
+      );
+    }
+    
+    // Botão padrão para pedir para zerar
+    return (
+        <div className="w-full flex justify-center mt-4">
+            <Button variant="outline" onClick={handleRequestScoreReset}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Zerar Placar
+            </Button>
+        </div>
+    );
+  };
+
 
   if (loading) {
     return (
@@ -330,8 +411,8 @@ export default function GamePage() {
       <Card className="w-full max-w-sm sm:max-w-md relative shadow-2xl animate-in fade-in-50 zoom-in-95 duration-500">
         <CardHeader className="text-center pt-8 space-y-4">
           <CardTitle className="text-2xl font-headline">Jogo da Velha</CardTitle>
-          <div className="flex justify-around items-start text-center w-full px-4">
-            <div className="flex flex-col items-center gap-2 w-2/5">
+          <div className="flex justify-around items-center text-center w-full px-4">
+             <div className="flex flex-col items-center gap-2 w-2/5">
                 <span className="font-bold text-lg truncate max-w-[100px]">{game.names.X}</span>
                 <div className="w-20 h-20 sm:w-24 sm:h-24 p-2">
                   <PlayerIcon player='X'/>
@@ -396,12 +477,7 @@ export default function GamePage() {
         </Alert>
       </div>
 
-      {isGameOver && playerSymbol !== 'spectator' && (
-        <Button onClick={handlePlayAgain} size="lg" className="font-bold animate-in fade-in-0 zoom-in-95">
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Jogar Novamente
-        </Button>
-      )}
+     {renderResetScoreSection()}
 
     </main>
   );

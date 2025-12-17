@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { doc, setDoc, serverTimestamp, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -16,14 +16,18 @@ import type { Player } from '@/lib/game-logic';
 export default function HomePage() {
   const [gameIdInput, setGameIdInput] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [startingPlayer, setStartingPlayer] = useState<Player>('X');
+
   const router = useRouter();
   const { toast } = useToast();
+
+  useEffect(() => {
+    setStartingPlayer(Math.random() < 0.5 ? 'X' : 'O');
+  }, []);
 
   const handleCreateGame = async () => {
     setIsCreating(true);
     const newGameRef = doc(collection(db, 'games'));
-    // Moved starting player logic to be client-side safe
-    const startingPlayer: Player = Math.random() < 0.5 ? 'X' : 'O';
     try {
       await setDoc(newGameRef, {
         board: Array(9).fill(null),
@@ -35,6 +39,7 @@ export default function HomePage() {
         isDraw: false,
         createdAt: serverTimestamp(),
         startedBy: startingPlayer,
+        scoreResetRequest: null,
       });
       router.push(`/game/${newGameRef.id}`);
     } catch (error) {
