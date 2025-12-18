@@ -2,15 +2,16 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, updateDoc, runTransaction } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, runTransaction, collection, addDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw, ShieldCheck, History } from 'lucide-react';
 import { calculateWinner, BoardState, Player } from '@/lib/game-logic';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -27,6 +28,15 @@ type Game = {
   scoreResetRequest?: Player | null;
   matchCount?: number;
 };
+
+type HistoryEntry = {
+  id: string;
+  winnerName: string;
+  matchCount: number;
+  timestamp: any;
+  players: { X: string; O: string; };
+};
+
 
 const PlayerIcon = ({ player, className }: { player: Player, className?: string }) => {
   const iconClasses = "w-full h-full";
@@ -46,6 +56,7 @@ export default function GamePage() {
   const gameId = params.gameId as string;
 
   const [game, setGame] = useState<Game | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -128,8 +139,10 @@ export default function GamePage() {
     if (!gameId || !playerId) return;
 
     const gameRef = doc(db, 'games', gameId);
+    const historyRef = collection(db, 'games', gameId, 'history');
+    const q = query(historyRef, orderBy('timestamp', 'desc'));
 
-    const unsubscribe = onSnapshot(gameRef, (docSnap) => {
+    const unsubGame = onSnapshot(gameRef, (docSnap) => {
       if (docSnap.exists()) {
         const gameData = docSnap.data() as Game;
         setGame(gameData);
@@ -156,12 +169,20 @@ export default function GamePage() {
       setLoading(false);
     });
 
+    const unsubHistory = onSnapshot(q, (snapshot) => {
+        const historyData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as HistoryEntry));
+        setHistory(historyData);
+    });
+
     joinGame(gameRef, playerId).catch(err => {
       setError(err.message || 'Erro ao conectar ao jogo.');
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubGame();
+      unsubHistory();
+    };
   }, [gameId, playerId, joinGame, isNameModalOpen, playerSymbol, toast]);
 
   const handleCellClick = async (index: number) => {
@@ -212,8 +233,26 @@ export default function GamePage() {
     }
   };
   
+  const addHistoryRecord = async (prevGame: Game) => {
+    if (!prevGame.winner && !prevGame.isDraw) return;
+    
+    const historyRef = collection(db, 'games', gameId, 'history');
+    try {
+        await addDoc(historyRef, {
+            winnerName: prevGame.winner ? prevGame.names[prevGame.winner] : 'Empate',
+            matchCount: prevGame.matchCount || 1,
+            players: prevGame.names,
+            timestamp: serverTimestamp()
+        });
+    } catch (e) {
+      console.error("Error adding to history:", e);
+    }
+  };
+
   const handlePlayAgain = async () => {
     if (!game || playerSymbol === 'spectator') return;
+
+    await addHistoryRecord(game);
 
     const gameRef = doc(db, 'games', gameId);
     const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
@@ -261,7 +300,11 @@ export default function GamePage() {
 
   const handleRespondToResetRequest = async (accept: boolean) => {
     if (!game || !game.scoreResetRequest) return;
-
+    
+    if (accept) {
+      await addHistoryRecord(game);
+    }
+    
     const gameRef = doc(db, 'games', gameId);
     if (accept) {
       const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
@@ -411,6 +454,36 @@ export default function GamePage() {
       </Dialog>
       
       <div className="absolute top-4 right-4 flex items-center gap-2">
+         <Sheet>
+            <SheetTrigger asChild>
+                <Button variant="outline" size="icon">
+                    <History className="h-5 w-5" />
+                </Button>
+            </SheetTrigger>
+            <SheetContent>
+                <SheetHeader>
+                    <SheetTitle>Histórico de Rodadas</SheetTitle>
+                </SheetHeader>
+                <div className="mt-4 space-y-4">
+                    {history.length === 0 ? (
+                        <p className="text-muted-foreground text-sm text-center py-8">Nenhuma rodada foi finalizada ainda.</p>
+                    ) : (
+                        <ul className="space-y-3">
+                            {history.map(entry => (
+                                <li key={entry.id} className="p-3 bg-secondary rounded-md text-sm">
+                                    <p className="font-semibold">Partida {entry.matchCount}</p>
+                                    <p><span className="font-bold">{entry.winnerName}</span> venceu.</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {entry.players.X} (X) vs {entry.players.O} (O)
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            </SheetContent>
+        </Sheet>
+
         {playerSymbol && playerSymbol !== 'spectator' && (
           <div className="flex items-center gap-2 text-muted-foreground bg-card px-3 py-1.5 rounded-full text-sm">
               Você: <PlayerIcon player={playerSymbol} className="w-5 h-5"/>
