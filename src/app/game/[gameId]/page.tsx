@@ -524,22 +524,6 @@ export default function GamePage() {
                                 <p className="font-semibold text-lg">
                                     {record.finalWinnerName} venceu - {record.finalScores.X} a {record.finalScores.O}
                                 </p>
-                                <Separator className="my-2" />
-                                <div className="space-y-1">
-                                    <p className="text-xs text-muted-foreground font-semibold mb-1">Resumo das rodadas:</p>
-                                    {record.rounds.slice().reverse().map((round, index) => {
-                                        let roundWinnerName = "Empate";
-                                        if (round.winner) {
-                                            roundWinnerName = record.players[round.winner];
-                                        }
-                                        return(
-                                            <div key={index} className="text-sm p-2 rounded bg-secondary/50">
-                                                 <p className="font-medium">{roundWinnerName} venceu</p>
-                                                 <p className="text-xs text-muted-foreground">{record.players.X} (X) {round.scores.X} vs {round.scores.O} {record.players.O} (O)</p>
-                                            </div>
-                                        )
-                                    })}
-                                </div>
                             </Card>
                            ) : null
                         ))
@@ -662,5 +646,3 @@ export default function GamePage() {
     </main>
   );
 }
-
-    
