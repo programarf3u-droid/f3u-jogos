@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, updateDoc, runTransaction, collection, addDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, runTransaction, collection, addDoc, query, orderBy, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +15,9 @@ import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw, Sh
 import { calculateWinner, BoardState, Player } from '@/lib/game-logic';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+
 
 type Game = {
   board: BoardState;
@@ -33,8 +36,9 @@ type HistoryEntry = {
   id: string;
   winnerName: string;
   matchCount: number;
-  timestamp: any;
+  timestamp: Timestamp;
   players: { X: string; O: string; };
+  scores: { X: number; O: number; };
 };
 
 
@@ -242,6 +246,7 @@ export default function GamePage() {
             winnerName: prevGame.winner ? prevGame.names[prevGame.winner] : 'Empate',
             matchCount: prevGame.matchCount || 1,
             players: prevGame.names,
+            scores: prevGame.scores,
             timestamp: serverTimestamp()
         });
     } catch (e) {
@@ -470,11 +475,18 @@ export default function GamePage() {
                     ) : (
                         <ul className="space-y-3">
                             {history.map(entry => (
-                                <li key={entry.id} className="p-3 bg-secondary rounded-md text-sm">
-                                    <p className="font-semibold">Partida {entry.matchCount}</p>
+                                <li key={entry.id} className="p-3 bg-secondary rounded-md text-sm space-y-1">
+                                    <div className="flex justify-between items-baseline">
+                                        <p className="font-semibold">Partida {entry.matchCount}</p>
+                                        {entry.timestamp && (
+                                            <p className="text-xs text-muted-foreground">
+                                                {format(entry.timestamp.toDate(), 'dd/MM/yy HH:mm', { locale: ptBR })}
+                                            </p>
+                                        )}
+                                    </div>
                                     <p><span className="font-bold">{entry.winnerName}</span> venceu.</p>
                                     <p className="text-xs text-muted-foreground">
-                                        {entry.players.X} (X) vs {entry.players.O} (O)
+                                        {entry.players.X} (X) {entry.scores.X} vs {entry.scores.O} {entry.players.O} (O)
                                     </p>
                                 </li>
                             ))}
@@ -593,5 +605,3 @@ export default function GamePage() {
     </main>
   );
 }
-
-    
