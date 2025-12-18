@@ -36,6 +36,7 @@ type Round = {
     scores: { X: number; O: number };
     winner: Player | null;
     isDraw: boolean;
+    winnerName?: string;
 };
 
 type HistoryRecord = {
@@ -281,6 +282,7 @@ export default function GamePage() {
       scores: game.scores,
       winner: game.winner,
       isDraw: game.isDraw,
+      winnerName: game.winner ? game.names[game.winner] : (game.isDraw ? 'Empate' : undefined)
     };
     
     const allRounds = [...currentMatchRounds, roundResult];
@@ -338,6 +340,7 @@ export default function GamePage() {
             scores: game.scores,
             winner: game.winner,
             isDraw: game.isDraw,
+            winnerName: game.winner ? game.names[game.winner] : (game.isDraw ? 'Empate' : undefined)
         };
        const allRounds = [...currentMatchRounds, finalRoundResult];
        if (allRounds.length > 0) {
@@ -532,13 +535,11 @@ export default function GamePage() {
                                     <>
                                         <Separator className="my-2"/>
                                         <div className="space-y-1 text-xs text-muted-foreground text-center">
-                                            {record.rounds.slice().reverse().map((round, index) => {
-                                                return (
-                                                    <div key={index}>
-                                                        <span className="font-mono">{round.scores.X} x {round.scores.O}</span>
-                                                    </div>
-                                                )
-                                            })}
+                                            {record.rounds.slice().reverse().map((round, index) => (
+                                                <div key={index}>
+                                                    <span className="font-mono">{round.scores.X} x {round.scores.O}</span>
+                                                </div>
+                                            ))}
                                         </div>
                                     </>
                                 )}
