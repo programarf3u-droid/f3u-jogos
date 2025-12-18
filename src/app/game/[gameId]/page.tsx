@@ -481,8 +481,8 @@ export default function GamePage() {
                         history.map((record) => (
                            (record.players && record.scores) ? (
                             <div key={record.id} className="text-sm p-3 rounded-lg bg-card border">
-                                <div className="flex justify-between items-center mb-2">
-                                    <p className="font-semibold text-base">Partida {record.matchCount}</p>
+                                <div className="flex justify-between items-center font-semibold">
+                                    <p>Partida {record.matchCount}</p>
                                     {record.timestamp && (
                                         <p className="text-xs text-muted-foreground flex items-center gap-1">
                                             <Clock className="w-3 h-3"/>
@@ -490,11 +490,10 @@ export default function GamePage() {
                                         </p>
                                     )}
                                 </div>
-                                <p className="font-medium text-lg mb-2">
+                                <p className="font-bold text-lg my-1">
                                     {record.winnerName === 'Empate' ? 'Empate' : `${record.winnerName} venceu`} - {record.scores.X} a {record.scores.O}
                                 </p>
-                                <Separator className="my-2 bg-border/50" />
-                                <p className="text-muted-foreground">
+                                <p className="text-muted-foreground text-xs">
                                     {record.players.X} (X) {record.scores.X} vs {record.scores.O} {record.players.O} (O)
                                 </p>
                             </div>
@@ -621,5 +620,3 @@ export default function GamePage() {
     </main>
   );
 }
-
-    
