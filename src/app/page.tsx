@@ -40,7 +40,7 @@ export default function HomePage() {
         createdAt: serverTimestamp(),
         startedBy: startingPlayer,
         scoreResetRequest: null,
-        matchCount: 1, // Initialize match count
+        matchCount: 1,
       });
       router.push(`/game/${newGameRef.id}`);
     } catch (error) {
@@ -111,3 +111,5 @@ export default function HomePage() {
     </main>
   );
 }
+
+    

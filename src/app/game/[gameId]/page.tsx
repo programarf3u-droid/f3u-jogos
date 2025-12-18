@@ -25,7 +25,7 @@ type Game = {
   isDraw: boolean;
   startedBy: Player;
   scoreResetRequest?: Player | null;
-  matchCount: number;
+  matchCount?: number;
 };
 
 const PlayerIcon = ({ player, className }: { player: Player, className?: string }) => {
@@ -142,7 +142,7 @@ export default function GamePage() {
         if (gameData.scoreResetRequest && gameData.scoreResetRequest !== playerSymbol) {
              toast({
                 title: 'Pedido de Reset!',
-                description: `${gameData.names[gameData.scoreResetRequest]} quer zerar o placar.`,
+                description: `${gameData.names[gameData.scoreResetRequest as Player]} quer zerar o placar.`,
             });
         }
         setError(null);
@@ -165,7 +165,7 @@ export default function GamePage() {
   }, [gameId, playerId, joinGame, isNameModalOpen, playerSymbol, toast]);
 
   const handleCellClick = async (index: number) => {
-    if (!game || game.winner || game.isDraw || game.board[index] || playerSymbol !== game.currentPlayer) {
+    if (!game || game.winner || game.isDraw || game.board[index] !== null || playerSymbol !== game.currentPlayer) {
       return;
     }
 
@@ -224,7 +224,7 @@ export default function GamePage() {
         winner: null,
         isDraw: false,
         startedBy: nextStarter,
-        scoreResetRequest: null, // Limpa pedidos de reset ao iniciar nova rodada
+        scoreResetRequest: null,
       });
     } catch (e) {
       console.error("Error starting a new round:", e);
@@ -274,7 +274,7 @@ export default function GamePage() {
           isDraw: false,
           startedBy: nextStarter,
           scoreResetRequest: null,
-          matchCount: game.matchCount + 1,
+          matchCount: (game.matchCount || 1) + 1,
         });
         toast({ description: "Placar zerado! Uma nova partida vai começar." });
       } catch (e) {
@@ -282,7 +282,7 @@ export default function GamePage() {
         toast({ title: "Erro", description: "Não foi possível zerar o placar.", variant: "destructive" });
       }
     } else {
-      await handleCancelScoreReset(); // Same as cancelling
+      await handleCancelScoreReset();
     }
   };
 
@@ -327,7 +327,7 @@ export default function GamePage() {
     if (request && request !== playerSymbol) {
       return (
         <div className="flex flex-col items-center justify-center gap-2 mt-4 p-4 bg-secondary rounded-lg animate-in fade-in-0">
-          <p className="font-semibold text-center">{game.names[request]} quer zerar o placar!</p>
+          <p className="font-semibold text-center">{game.names[request as Player]} quer zerar o placar!</p>
           <div className="flex gap-4">
             <Button size="sm" onClick={() => handleRespondToResetRequest(true)}>Aceitar</Button>
             <Button variant="destructive" size="sm" onClick={() => handleRespondToResetRequest(false)}>Recusar</Button>
@@ -375,7 +375,7 @@ export default function GamePage() {
 
   if (!game) return null;
 
-  const isGameOver = game.winner || game.isDraw;
+  const isGameOver = !!game.winner || game.isDraw;
   const waitingForOpponent = !game.players.X || !game.players.O;
 
   return (
@@ -452,7 +452,7 @@ export default function GamePage() {
           <div className="flex justify-center items-center gap-4 text-sm text-muted-foreground pt-2">
               <div className="flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4" />
-                  <span>Partida: {game.matchCount}</span>
+                  <span>Partida: {game.matchCount || 1}</span>
               </div>
               <div className="flex items-center gap-1">
                   <span>ID: {gameId.substring(0, 4)}...</span>
@@ -478,7 +478,7 @@ export default function GamePage() {
                              <PlayerIcon player={game.winner} />
                           </div>
                       )}
-                      <h3 className="text-2xl font-bold">{game.isDraw ? "Empate!" : `Vitória de ${game.names[game.winner!]}`}</h3>
+                      <h3 className="text-2xl font-bold">{game.isDraw ? "Empate!" : `Vitória de ${game.names[game.winner as Player]}`}</h3>
                       <div className="flex flex-col gap-2">
                          <Button onClick={handlePlayAgain} variant="secondary" size="lg">
                             <RotateCcw className="mr-2 h-4 w-4" />
@@ -494,7 +494,7 @@ export default function GamePage() {
                 <button
                   key={index}
                   onClick={() => handleCellClick(index)}
-                  disabled={cell !== null || playerSymbol !== game.currentPlayer || waitingForOpponent || !!game.winner || game.isDraw}
+                  disabled={cell !== null || playerSymbol !== game.currentPlayer || waitingForOpponent || isGameOver}
                   className="flex items-center justify-center rounded-lg bg-secondary aspect-square p-2 sm:p-4
                             hover:bg-primary/10 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2
                             disabled:cursor-not-allowed disabled:opacity-70 transition-all duration-200"
@@ -520,3 +520,5 @@ export default function GamePage() {
     </main>
   );
 }
+
+    
