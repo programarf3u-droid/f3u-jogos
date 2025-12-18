@@ -467,11 +467,11 @@ export default function GamePage() {
             </SheetTrigger>
             <SheetContent>
                 <SheetHeader>
-                    <SheetTitle>Histórico de Rodadas</SheetTitle>
+                    <SheetTitle>Histórico de Partidas</SheetTitle>
                 </SheetHeader>
                 <div className="mt-4 space-y-4">
                     {history.length === 0 ? (
-                        <p className="text-muted-foreground text-sm text-center py-8">Nenhuma rodada foi finalizada ainda.</p>
+                        <p className="text-muted-foreground text-sm text-center py-8">Nenhuma partida foi finalizada ainda.</p>
                     ) : (
                         <ul className="space-y-3">
                             {history.map(entry => (
@@ -484,11 +484,16 @@ export default function GamePage() {
                                             </p>
                                         )}
                                     </div>
-                                    <p><span className="font-bold">{entry.winnerName}</span> venceu.</p>
-                                    {entry.players && entry.scores && (
-                                    <p className="text-xs text-muted-foreground">
-                                        {entry.players.X} (X) {entry.scores.X} vs {entry.scores.O} {entry.players.O} (O)
+                                    <p>
+                                        {entry.winnerName === 'Empate' 
+                                            ? <span className="font-bold">Empate</span>
+                                            : <><span className="font-bold">{entry.winnerName}</span> venceu.</>
+                                        }
                                     </p>
+                                    {entry.players && entry.scores && (
+                                        <p className="text-xs text-muted-foreground">
+                                            {entry.players.X} (X) {entry.scores.X} vs {entry.scores.O} {entry.players.O} (O)
+                                        </p>
                                     )}
                                 </li>
                             ))}
