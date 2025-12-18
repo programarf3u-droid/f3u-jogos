@@ -2,19 +2,22 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, onSnapshot, updateDoc, runTransaction, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, runTransaction, collection, addDoc, serverTimestamp, query, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription, SheetFooter } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Home, Loader2, Circle, X, Copy, RefreshCw, Users, Trophy, RotateCcw, ShieldCheck, History as HistoryIcon, Clock } from 'lucide-react';
 import { calculateWinner, BoardState, Player } from '@/lib/game-logic';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
-
+import { format } from 'date-fns';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
 
 type Game = {
   board: BoardState;
@@ -27,6 +30,15 @@ type Game = {
   startedBy: Player;
   scoreResetRequest?: Player | null;
   matchCount: number;
+};
+
+type HistoryRecord = {
+    id: string;
+    winnerName: string;
+    matchCount: number;
+    players: { X: string; O: string; };
+    scores: { X: number; O: number; };
+    timestamp: { seconds: number; nanoseconds: number; } | null;
 };
 
 const PlayerIcon = ({ player, className }: { player: Player, className?: string }) => {
@@ -47,6 +59,7 @@ export default function GamePage() {
   const gameId = params.gameId as string;
 
   const [game, setGame] = useState<Game | null>(null);
+  const [history, setHistory] = useState<HistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -125,6 +138,14 @@ export default function GamePage() {
     }
   }, []);
 
+  const fetchHistory = useCallback(async () => {
+        const historyRef = collection(db, 'games', gameId, 'history');
+        const q = query(historyRef, orderBy('timestamp', 'desc'));
+        const querySnapshot = await getDocs(q);
+        const historyData = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as HistoryRecord));
+        setHistory(historyData);
+  }, [gameId]);
+
   useEffect(() => {
     if (!gameId || !playerId) return;
 
@@ -162,10 +183,12 @@ export default function GamePage() {
       setLoading(false);
     });
 
+    fetchHistory();
+
     return () => {
       unsubGame();
     };
-  }, [gameId, playerId, joinGame, isNameModalOpen, playerSymbol, toast]);
+  }, [gameId, playerId, joinGame, isNameModalOpen, playerSymbol, toast, fetchHistory]);
 
   const handleCellClick = async (index: number) => {
     if (!game || game.winner || game.isDraw || game.board[index] !== null || playerSymbol !== game.currentPlayer) {
@@ -227,6 +250,7 @@ export default function GamePage() {
             scores: prevGame.scores,
             timestamp: serverTimestamp()
         });
+        fetchHistory(); // Re-fetch history after adding a new record
     } catch (e) {
       console.error("Error adding to history:", e);
     }
@@ -436,6 +460,57 @@ export default function GamePage() {
         </DialogContent>
       </Dialog>
       
+      <div className="absolute top-4 left-4 flex items-center gap-2">
+         <Sheet>
+            <SheetTrigger asChild>
+                <Button variant="outline" size="icon">
+                    <HistoryIcon className="h-5 w-5" />
+                    <span className="sr-only">Ver Histórico</span>
+                </Button>
+            </SheetTrigger>
+            <SheetContent side="left">
+                <SheetHeader>
+                    <SheetTitle>Histórico da Partida</SheetTitle>
+                    <SheetDescription>
+                        Resultados das rodadas anteriores.
+                    </SheetDescription>
+                </SheetHeader>
+                <ScrollArea className="h-[calc(100%-80px)] mt-4">
+                    <div className="space-y-4 pr-6">
+                    {history.length > 0 ? (
+                        history.map((record) => (
+                           (record.players && record.scores) ? (
+                            <div key={record.id} className="text-sm">
+                                <div className="flex justify-between items-center">
+                                    <p className="font-semibold">Partida {record.matchCount}</p>
+                                    {record.timestamp && (
+                                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                            <Clock className="w-3 h-3"/>
+                                            {format(new Date(record.timestamp.seconds * 1000), "dd/MM 'às' HH:mm")}
+                                        </p>
+                                    )}
+                                </div>
+                                 <Separator className="my-2" />
+                                <div className="space-y-1">
+                                     <p><span className="font-medium">{record.winnerName}</span> {record.winnerName === 'Empate' ? '' : 'venceu.'}</p>
+                                    <p className="text-muted-foreground">
+                                        {record.players.X} (X) {record.scores.X} vs {record.scores.O} {record.players.O} (O)
+                                    </p>
+                                </div>
+                            </div>
+                           ) : null
+                        ))
+                    ) : (
+                        <p className="text-muted-foreground text-center mt-8">Nenhuma rodada foi finalizada ainda.</p>
+                    )}
+                    </div>
+                </ScrollArea>
+                <SheetFooter className="mt-4">
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
+      </div>
+
       <div className="absolute top-4 right-4 flex items-center gap-2">
         {playerSymbol && playerSymbol !== 'spectator' && (
           <div className="flex items-center gap-2 text-muted-foreground bg-card px-3 py-1.5 rounded-full text-sm">
@@ -537,7 +612,7 @@ export default function GamePage() {
       <div className="w-full max-w-sm sm:max-w-md">
         <Alert className={`border-accent bg-accent/10 font-bold text-lg text-center ${isGameOver ? 'invisible' : ''}`}>
           <AlertDescription className="flex items-center justify-center gap-2 text-accent-foreground">
-            {!game.winner && <Loader2 className="w-5 h-5 animate-spin" />}
+            {!game.winner && !game.isDraw && <Loader2 className="w-5 h-5 animate-spin" />}
             <span className="truncate">{getStatusMessage()}</span>
           </AlertDescription>
         </Alert>
