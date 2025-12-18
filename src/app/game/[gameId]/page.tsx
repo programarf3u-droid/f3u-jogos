@@ -277,13 +277,14 @@ export default function GamePage() {
   const handlePlayAgain = async () => {
     if (!game || playerSymbol === 'spectator') return;
 
-    // Save the round result before resetting
     const roundResult: Round = {
       scores: game.scores,
       winner: game.winner,
       isDraw: game.isDraw,
     };
-    setCurrentMatchRounds(prev => [...prev, roundResult]);
+    
+    const allRounds = [...currentMatchRounds, roundResult];
+    setCurrentMatchRounds(allRounds);
 
     const gameRef = doc(db, 'games', gameId);
     const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
@@ -394,7 +395,6 @@ export default function GamePage() {
     const opponentSymbol = playerSymbol === 'X' ? 'O' : 'X';
     const opponentName = game.names[opponentSymbol];
     
-    // Se eu pedi para zerar
     if (request === playerSymbol) {
       return (
         <div className="flex items-center justify-center gap-4 mt-4 animate-in fade-in-0">
@@ -404,7 +404,6 @@ export default function GamePage() {
       );
     }
 
-    // Se o oponente pediu para zerar
     if (request && request !== playerSymbol) {
       return (
         <div className="flex flex-col items-center justify-center gap-2 mt-4 p-4 bg-secondary rounded-lg animate-in fade-in-0">
@@ -521,9 +520,28 @@ export default function GamePage() {
                                         </p>
                                     )}
                                 </div>
-                                <p className="font-semibold text-lg">
+                                <p className="text-sm text-muted-foreground mb-2">
+                                  {record.players.X} (X) vs {record.players.O} (O)
+                                </p>
+                                <p className="font-semibold text-base mb-3">
                                     {record.finalWinnerName} venceu - {record.finalScores.X} a {record.finalScores.O}
                                 </p>
+                                {record.rounds && record.rounds.length > 0 && (
+                                    <>
+                                        <Separator className="my-2"/>
+                                        <div className="space-y-1 text-xs text-muted-foreground">
+                                            {record.rounds.slice().reverse().map((round, index) => {
+                                                const winnerName = round.winner ? record.players[round.winner] : 'Empate';
+                                                return (
+                                                    <div key={index} className="flex justify-between items-center">
+                                                        <span>{round.isDraw ? 'Rodada empatada' : `${winnerName} venceu a rodada`}</span>
+                                                        <span className="font-mono">{round.scores.X} x {round.scores.O}</span>
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+                                    </>
+                                )}
                             </Card>
                            ) : null
                         ))
