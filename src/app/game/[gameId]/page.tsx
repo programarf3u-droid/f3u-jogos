@@ -32,12 +32,19 @@ type Game = {
   matchCount: number;
 };
 
+type Round = {
+    scores: { X: number; O: number };
+    winner: Player | null;
+    isDraw: boolean;
+};
+
 type HistoryRecord = {
     id: string;
-    winnerName: string;
     matchCount: number;
+    finalWinnerName: string;
+    finalScores: { X: number; O: number; };
     players: { X: string; O: string; };
-    scores: { X: number; O: number; };
+    rounds: Round[];
     timestamp: { seconds: number; nanoseconds: number; } | null;
 };
 
@@ -65,6 +72,7 @@ export default function GamePage() {
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [isNameModalOpen, setIsNameModalOpen] = useState(false);
   const [playerName, setPlayerName] = useState('');
+  const [currentMatchRounds, setCurrentMatchRounds] = useState<Round[]>([]);
   
   useEffect(() => {
     let storedPlayerId = localStorage.getItem('playerId');
@@ -238,19 +246,29 @@ export default function GamePage() {
     }
   };
   
-  const addHistoryRecord = async (prevGame: Game) => {
-    if (!prevGame.winner && !prevGame.isDraw) return;
+  const addHistoryRecord = async (gameData: Game, roundsData: Round[]) => {
+    if (roundsData.length === 0) return;
     
     const historyRef = collection(db, 'games', gameId, 'history');
+    
+    const finalScores = gameData.scores;
+    let finalWinnerName = 'Empate';
+    if (finalScores.X > finalScores.O) {
+        finalWinnerName = gameData.names.X;
+    } else if (finalScores.O > finalScores.X) {
+        finalWinnerName = gameData.names.O;
+    }
+
     try {
         await addDoc(historyRef, {
-            winnerName: prevGame.winner ? prevGame.names[prevGame.winner] : 'Empate',
-            matchCount: prevGame.matchCount || 1,
-            players: prevGame.names,
-            scores: prevGame.scores,
+            matchCount: gameData.matchCount,
+            finalWinnerName: finalWinnerName,
+            finalScores: finalScores,
+            players: gameData.names,
+            rounds: roundsData,
             timestamp: serverTimestamp()
         });
-        fetchHistory(); // Re-fetch history after adding a new record
+        fetchHistory();
     } catch (e) {
       console.error("Error adding to history:", e);
     }
@@ -259,7 +277,13 @@ export default function GamePage() {
   const handlePlayAgain = async () => {
     if (!game || playerSymbol === 'spectator') return;
 
-    await addHistoryRecord(game);
+    // Save the round result before resetting
+    const roundResult: Round = {
+      scores: game.scores,
+      winner: game.winner,
+      isDraw: game.isDraw,
+    };
+    setCurrentMatchRounds(prev => [...prev, roundResult]);
 
     const gameRef = doc(db, 'games', gameId);
     const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
@@ -309,7 +333,14 @@ export default function GamePage() {
     if (!game || !game.scoreResetRequest) return;
     
     if (accept) {
-      await addHistoryRecord(game);
+       const finalRoundResult: Round = {
+            scores: game.scores,
+            winner: game.winner,
+            isDraw: game.isDraw,
+        };
+       const allRounds = [...currentMatchRounds, finalRoundResult];
+       await addHistoryRecord(game, allRounds);
+       setCurrentMatchRounds([]);
     }
     
     const gameRef = doc(db, 'games', gameId);
@@ -463,49 +494,60 @@ export default function GamePage() {
       <div className="absolute top-4 left-4 flex items-center gap-2">
          <Sheet>
             <SheetTrigger asChild>
-                <Button variant="outline" size="icon">
+                <Button variant="outline" size="icon" onClick={fetchHistory}>
                     <HistoryIcon className="h-5 w-5" />
                     <span className="sr-only">Ver Histórico</span>
                 </Button>
             </SheetTrigger>
-            <SheetContent side="left">
+            <SheetContent side="left" className="w-full sm:max-w-md">
                 <SheetHeader>
-                    <SheetTitle>Histórico da Partida</SheetTitle>
+                    <SheetTitle>Histórico de Partidas</SheetTitle>
                     <SheetDescription>
-                        Resultados das rodadas anteriores.
+                        Resultados das partidas anteriores.
                     </SheetDescription>
                 </SheetHeader>
                 <ScrollArea className="h-[calc(100%-80px)] mt-4">
                     <div className="space-y-4 pr-6">
                     {history.length > 0 ? (
                         history.map((record) => (
-                           (record.players && record.scores) ? (
-                            <div key={record.id} className="text-sm p-3 rounded-lg bg-card border">
-                                <div className="flex justify-between items-center font-semibold">
-                                    <p>Partida {record.matchCount}</p>
+                           (record.players && record.finalScores) ? (
+                            <Card key={record.id} className="p-4">
+                                <div className="flex justify-between items-center text-sm mb-2">
+                                    <p className="font-bold">Partida {record.matchCount}</p>
                                     {record.timestamp && (
                                         <p className="text-xs text-muted-foreground flex items-center gap-1">
                                             <Clock className="w-3 h-3"/>
-                                            {format(new Date(record.timestamp.seconds * 1000), "dd/MM 'às' HH:mm")}
+                                            {format(new Date(record.timestamp.seconds * 1000), "dd/MM/yy 'às' HH:mm")}
                                         </p>
                                     )}
                                 </div>
-                                <p className="font-bold text-lg my-1">
-                                    {record.winnerName === 'Empate' ? 'Empate' : `${record.winnerName} venceu`} - {record.scores.X} a {record.scores.O}
+                                <p className="font-semibold text-lg">
+                                    {record.finalWinnerName} venceu - {record.finalScores.X} a {record.finalScores.O}
                                 </p>
-                                <p className="text-muted-foreground text-xs">
-                                    {record.players.X} (X) {record.scores.X} vs {record.scores.O} {record.players.O} (O)
-                                </p>
-                            </div>
+                                <Separator className="my-2" />
+                                <div className="space-y-1">
+                                    <p className="text-xs text-muted-foreground font-semibold mb-1">Resumo das rodadas:</p>
+                                    {record.rounds.slice().reverse().map((round, index) => {
+                                        let roundWinnerName = "Empate";
+                                        if (round.winner) {
+                                            roundWinnerName = record.players[round.winner];
+                                        }
+                                        return(
+                                            <div key={index} className="text-sm p-2 rounded bg-secondary/50">
+                                                 <p className="font-medium">{roundWinnerName} venceu</p>
+                                                 <p className="text-xs text-muted-foreground">{record.players.X} (X) {round.scores.X} vs {round.scores.O} {record.players.O} (O)</p>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            </Card>
                            ) : null
                         ))
                     ) : (
-                        <p className="text-muted-foreground text-center mt-8">Nenhuma rodada foi finalizada ainda.</p>
+                        <p className="text-muted-foreground text-center mt-8">Nenhuma partida foi finalizada ainda.</p>
                     )}
                     </div>
                 </ScrollArea>
-                <SheetFooter className="mt-4">
-                </SheetFooter>
             </SheetContent>
         </Sheet>
       </div>
@@ -620,3 +662,5 @@ export default function GamePage() {
     </main>
   );
 }
+
+    
