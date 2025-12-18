@@ -29,7 +29,7 @@ type Game = {
   isDraw: boolean;
   startedBy: Player;
   scoreResetRequest?: Player | null;
-  matchCount?: number;
+  matchCount: number;
 };
 
 type HistoryEntry = {
@@ -485,9 +485,11 @@ export default function GamePage() {
                                         )}
                                     </div>
                                     <p><span className="font-bold">{entry.winnerName}</span> venceu.</p>
+                                    {entry.players && entry.scores && (
                                     <p className="text-xs text-muted-foreground">
                                         {entry.players.X} (X) {entry.scores.X} vs {entry.scores.O} {entry.players.O} (O)
                                     </p>
+                                    )}
                                 </li>
                             ))}
                         </ul>
