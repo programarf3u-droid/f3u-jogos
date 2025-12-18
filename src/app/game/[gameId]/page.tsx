@@ -480,9 +480,9 @@ export default function GamePage() {
                     {history.length > 0 ? (
                         history.map((record) => (
                            (record.players && record.scores) ? (
-                            <div key={record.id} className="text-sm">
-                                <div className="flex justify-between items-center">
-                                    <p className="font-semibold">Partida {record.matchCount}</p>
+                            <div key={record.id} className="text-sm p-3 rounded-lg bg-card border">
+                                <div className="flex justify-between items-center mb-2">
+                                    <p className="font-semibold text-base">Partida {record.matchCount}</p>
                                     {record.timestamp && (
                                         <p className="text-xs text-muted-foreground flex items-center gap-1">
                                             <Clock className="w-3 h-3"/>
@@ -490,13 +490,13 @@ export default function GamePage() {
                                         </p>
                                     )}
                                 </div>
-                                 <Separator className="my-2" />
-                                <div className="space-y-1">
-                                     <p><span className="font-medium">{record.winnerName}</span> {record.winnerName === 'Empate' ? '' : 'venceu.'}</p>
-                                    <p className="text-muted-foreground">
-                                        {record.players.X} (X) {record.scores.X} vs {record.scores.O} {record.players.O} (O)
-                                    </p>
-                                </div>
+                                <p className="font-medium text-lg mb-2">
+                                    {record.winnerName === 'Empate' ? 'Empate' : `${record.winnerName} venceu`} - {record.scores.X} a {record.scores.O}
+                                </p>
+                                <Separator className="my-2 bg-border/50" />
+                                <p className="text-muted-foreground">
+                                    {record.players.X} (X) {record.scores.X} vs {record.scores.O} {record.players.O} (O)
+                                </p>
                             </div>
                            ) : null
                         ))
@@ -621,3 +621,5 @@ export default function GamePage() {
     </main>
   );
 }
+
+    
