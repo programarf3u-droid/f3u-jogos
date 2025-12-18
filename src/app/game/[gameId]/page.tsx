@@ -248,7 +248,7 @@ export default function GamePage() {
   };
   
   const addHistoryRecord = async (gameData: Game, roundsData: Round[]) => {
-    if (roundsData.length === 0) return;
+    if (!gameData) return;
     
     const historyRef = collection(db, 'games', gameId, 'history');
     
@@ -285,8 +285,7 @@ export default function GamePage() {
       winnerName: game.winner ? game.names[game.winner] : (game.isDraw ? 'Empate' : undefined)
     };
     
-    const allRounds = [...currentMatchRounds, roundResult];
-    setCurrentMatchRounds(allRounds);
+    setCurrentMatchRounds(prevRounds => [...prevRounds, roundResult]);
 
     const gameRef = doc(db, 'games', gameId);
     const nextStarter = game.startedBy === 'X' ? 'O' : 'X';
@@ -343,9 +342,8 @@ export default function GamePage() {
             winnerName: game.winner ? game.names[game.winner] : (game.isDraw ? 'Empate' : undefined)
         };
        const allRounds = [...currentMatchRounds, finalRoundResult];
-       if (allRounds.length > 0) {
-        await addHistoryRecord(game, allRounds);
-       }
+       
+       await addHistoryRecord(game, allRounds);
        setCurrentMatchRounds([]);
     }
     
@@ -516,33 +514,21 @@ export default function GamePage() {
                         history.map((record) => (
                            (record.players && record.finalScores) ? (
                             <Card key={record.id} className="p-4">
-                                <div className="flex justify-between items-center text-sm mb-2">
+                                <div className="flex justify-between items-center text-sm font-medium text-muted-foreground">
                                     <p className="font-bold">Partida {record.matchCount}</p>
                                     {record.timestamp && (
-                                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                        <p className="text-xs flex items-center gap-1">
                                             <Clock className="w-3 h-3"/>
                                             {format(new Date(record.timestamp.seconds * 1000), "dd/MM/yy 'às' HH:mm")}
                                         </p>
                                     )}
                                 </div>
-                                <p className="text-sm text-muted-foreground mb-2">
+                                <p className="text-sm text-muted-foreground mt-1 mb-2">
                                   {record.players.X} (X) vs {record.players.O} (O)
                                 </p>
-                                <p className="font-semibold text-base mb-3">
+                                <p className="font-semibold text-base mb-1">
                                     {record.finalWinnerName} venceu - {record.finalScores.X} a {record.finalScores.O}
                                 </p>
-                                {record.rounds && record.rounds.length > 0 && (
-                                    <>
-                                        <Separator className="my-2"/>
-                                        <div className="space-y-1 text-xs text-muted-foreground text-center">
-                                            {record.rounds.slice().reverse().map((round, index) => (
-                                                <div key={index}>
-                                                    <span className="font-mono">{round.scores.X} x {round.scores.O}</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </>
-                                )}
                             </Card>
                            ) : null
                         ))
