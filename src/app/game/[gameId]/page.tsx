@@ -473,9 +473,9 @@ export default function GamePage() {
                     {history.length === 0 ? (
                         <p className="text-muted-foreground text-sm text-center py-8">Nenhuma partida foi finalizada ainda.</p>
                     ) : (
-                        <ul className="space-y-3">
+                        <ul className="space-y-4">
                             {history.map(entry => (
-                                <li key={entry.id} className="p-3 bg-secondary rounded-md text-sm space-y-1">
+                                <li key={entry.id} className="p-3 bg-secondary rounded-md text-sm space-y-2">
                                     <div className="flex justify-between items-baseline">
                                         <p className="font-semibold">Partida {entry.matchCount}</p>
                                         {entry.timestamp && (
@@ -485,7 +485,7 @@ export default function GamePage() {
                                         )}
                                     </div>
                                     <p>
-                                        {entry.winnerName === 'Empate' 
+                                        {entry.winnerName === 'Empate'
                                             ? <span className="font-bold">Empate</span>
                                             : <><span className="font-bold">{entry.winnerName}</span> venceu.</>
                                         }
