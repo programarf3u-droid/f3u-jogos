@@ -340,7 +340,9 @@ export default function GamePage() {
             isDraw: game.isDraw,
         };
        const allRounds = [...currentMatchRounds, finalRoundResult];
-       await addHistoryRecord(game, allRounds);
+       if (allRounds.length > 0) {
+        await addHistoryRecord(game, allRounds);
+       }
        setCurrentMatchRounds([]);
     }
     
@@ -529,12 +531,10 @@ export default function GamePage() {
                                 {record.rounds && record.rounds.length > 0 && (
                                     <>
                                         <Separator className="my-2"/>
-                                        <div className="space-y-1 text-xs text-muted-foreground">
+                                        <div className="space-y-1 text-xs text-muted-foreground text-center">
                                             {record.rounds.slice().reverse().map((round, index) => {
-                                                const winnerName = round.winner ? record.players[round.winner] : 'Empate';
                                                 return (
-                                                    <div key={index} className="flex justify-between items-center">
-                                                        <span>{round.isDraw ? 'Rodada empatada' : `${winnerName} venceu a rodada`}</span>
+                                                    <div key={index}>
                                                         <span className="font-mono">{round.scores.X} x {round.scores.O}</span>
                                                     </div>
                                                 )
